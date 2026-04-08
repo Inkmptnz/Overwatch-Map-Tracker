@@ -1,8 +1,5 @@
 import cv2
 import os
-
-#import pytesseract
-
 import numpy as np
 from PIL import ImageGrab
 import re
@@ -19,8 +16,8 @@ MONITOR_OFFSET = 4270
 WIDTH = 1500 * X_SCALING
 HEIGHT = 300 * Y_SCALING
 
-REGION = (FULL_X - WIDTH, FULL_Y-HEIGHT, FULL_X - 400, FULL_Y - 100)
-TESTIMAGE_PATH = 'overwatch_stats/reference_images' 
+REGION = (FULL_X - WIDTH, FULL_Y-HEIGHT, FULL_X - 405, FULL_Y - 100)
+TESTIMAGE_PATH = 'reference_images' 
 
 def save_image(image, path, name):
     cv2.imwrite(os.path.join(path, name), image)
@@ -39,10 +36,7 @@ def capture_screen(region):
         return frame_bgr
     except Exception as e:
         print(f"Fehler beim Capture: {e}")
-
-# def read_image(image):
-#     return pytesseract.image_to_string(image, lang='eng', config='--psm 7')
-
+        
 def grayscale(image):
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     return gray
@@ -94,7 +88,7 @@ if __name__ == "__main__":
     print(current_hash)
 
     save_image(screenshot, TESTIMAGE_PATH, "test.jpg")
-    save_image(screenshot_processed, TESTIMAGE_PATH, "test_processed.jpg")
+    #save_image(screenshot_processed, TESTIMAGE_PATH, "test_processed.jpg")
     # hash1 = calculate_dhash(preprocess_for_map_detection(cv2.imread("overwatch_stats/reference_images/BUSAN2.jpg")))
     # hash2 = calculate_dhash(preprocess_for_map_detection(cv2.imread("overwatch_stats/reference_images/BUSAN3.jpg")))
     # display_image(preprocess_for_map_detection(cv2.imread("overwatch_stats/reference_images/BUSAN3.jpg")))
