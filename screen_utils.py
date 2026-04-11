@@ -1,0 +1,53 @@
+import cv2
+import numpy as np
+from PIL import ImageGrab
+from typing import Tuple, Dict
+
+MONITOR_LEFT = {"width": 2560, "height": 1440, "scaling": 1.2}
+
+UI_MAP_PCT = {
+    "x_start": 0.556,
+    "x_end": 0.925,
+    "y_start": 0.7916,
+    "y_end": 0.958
+}
+
+def calculate_wayland_offset(monitor_config: Dict[str, float]) -> int:
+    logical_width = monitor_config["width"] / monitor_config["scaling"]
+    buffer_multiplier = 2 
+    return int(logical_width * buffer_multiplier)
+
+def calculate_regions(canvas_size: Tuple[int, int], left_monitor_config: Dict[str, float]) -> Dict[str, Tuple[int, int, int, int]]:
+    canvas_width, canvas_height = canvas_size
+    left_offset = calculate_wayland_offset(left_monitor_config)
+    
+    right_actual_width = canvas_width - left_offset
+
+    map_x1 = left_offset + (right_actual_width * UI_MAP_PCT["x_start"])
+    map_x2 = left_offset + (right_actual_width * UI_MAP_PCT["x_end"])
+    map_y1 = canvas_height * UI_MAP_PCT["y_start"]
+    map_y2 = canvas_height * UI_MAP_PCT["y_end"]
+    
+    return {
+        "map": (int(map_x1), int(map_y1), int(map_x2), int(map_y2))
+    }
+
+def capture_screen(region: Tuple[int, int, int, int]) -> np.ndarray:
+    screenshot = ImageGrab.grab(bbox=region)
+    frame = np.array(screenshot)
+    return cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
+
+def display_image(image: np.ndarray, title: str = "Testimage") -> None:
+    cv2.imshow(title, image)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+
+def save_image(image: np.ndarray, path: str, name: str) -> None:
+    cv2.imwrite(os.path.join(path, name), image)
+
+if __name__ == "__main__":
+    current_canvas = ImageGrab.grab().size
+    regions = calculate_regions(current_canvas, MONITOR_LEFT)
+    
+    test_image = capture_screen(regions["map"])
+    display_image(test_image, "Map Region Test") 
