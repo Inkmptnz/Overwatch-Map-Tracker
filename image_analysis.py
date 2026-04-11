@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 from typing import Tuple, Dict
 
@@ -5,15 +6,29 @@ def convert_to_grayscale(image: np.ndarray) -> np.ndarray:
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     return gray
 
+def crop_to_content(binary_image: np.ndarray) -> np.ndarray:
+    """
+    Findet alle weißen Pixel und schneidet das Bild exakt auf diese Größe zu.
+    Verhindert, dass schwarze Ränder den Hash verfälschen.
+    """
+    coords = cv2.findNonZero(binary_image)
+    if coords is None:
+        return binary_image # Falls Bild leer ist
+        
+    x, y, w, h = cv2.boundingRect(coords)
+    return binary_image[y:y+h, x:x+w]
+
+
 def preprocess_for_map_detection(image: np.ndarray) -> np.ndarray:
     gray = convert_to_grayscale(image)
     _, binary = cv2.threshold(gray, 210, 255, cv2.THRESH_BINARY)
-    kernel = np.ones((3, 3), np.uint8)
+    # kernel = np.ones((3, 3), np.uint8)
+    # dilated = cv2.dilate(binary, kernel, iterations=1)
+    # return dilated
+    return binary
 
-    return cv2.dilate(binary, kernel, iterations=1)
-
-def calculate_dhash(image: np.ndarray) -> str:
-    resized = cv2.resize(image, (9, 8), interpolation=cv2.INTER_AREA)
+def calculate_dhash(image: np.ndarray, hash_size: int = 16) -> str:
+    resized = cv2.resize(image, (hash_size + 1, hash_size), interpolation=cv2.INTER_AREA)
     diff = resized[:, 1:] > resized[:, :-1]
     
     decimal_value = 0
@@ -21,7 +36,7 @@ def calculate_dhash(image: np.ndarray) -> str:
         if value:
             decimal_value += 2**i
             
-    return hex(decimal_value)[2:].zfill(16)
+    return hex(decimal_value)[2:].zfill((hash_size * hash_size) // 4)
 
 def calculate_hamming_distance(hash1: str, hash2: str) -> int:
     h1 = int(hash1, 16)
@@ -51,6 +66,18 @@ def create_image_hashcode_map(path_to_images: str) -> Dict[str, str]:
 
     return dict_json
 
-def export_map_to_json(dict: Dict[str, str], name: str, path: str) -> none:
-    with open(name, 'w') as fp:
-        json.dump(dict, fp)
+def display_image(image: np.ndarray, title: str = "Testimage") -> None:
+    cv2.imshow(title, image)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+
+def main():
+    image = cv2.imread("reference_images/ILIOS.jpg")
+    pre = preprocess_for_map_detection(image)
+    cropped = crop_to_content(pre)
+    display_image(cropped)
+
+if __name__ == "__main__":
+    
+
+    main()

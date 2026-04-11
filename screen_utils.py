@@ -1,4 +1,5 @@
 import cv2
+import os
 import numpy as np
 from PIL import ImageGrab
 from typing import Tuple, Dict
@@ -20,7 +21,6 @@ def calculate_wayland_offset(monitor_config: Dict[str, float]) -> int:
 def calculate_regions(canvas_size: Tuple[int, int], left_monitor_config: Dict[str, float]) -> Dict[str, Tuple[int, int, int, int]]:
     canvas_width, canvas_height = canvas_size
     left_offset = calculate_wayland_offset(left_monitor_config)
-    
     right_actual_width = canvas_width - left_offset
 
     map_x1 = left_offset + (right_actual_width * UI_MAP_PCT["x_start"])
@@ -42,12 +42,14 @@ def display_image(image: np.ndarray, title: str = "Testimage") -> None:
     cv2.waitKey(0)
     cv2.destroyAllWindows()
 
-def save_image(image: np.ndarray, path: str, name: str) -> None:
-    cv2.imwrite(os.path.join(path, name), image)
+def save_image(image: np.ndarray, folder: str, name: str) -> None:
+    if not os.path.exists(folder):
+        os.makedirs(folder)
+    cv2.imwrite(os.path.join(folder, name), image)
 
-if __name__ == "__main__":
-    current_canvas = ImageGrab.grab().size
-    regions = calculate_regions(current_canvas, MONITOR_LEFT)
+# if __name__ == "__main__":
+#     current_canvas = ImageGrab.grab().size
+#     regions = calculate_regions(current_canvas, MONITOR_LEFT)
     
-    test_image = capture_screen(regions["map"])
-    display_image(test_image, "Map Region Test") 
+#     test_image = capture_screen(regions["map"])
+#     display_image(test_image, "Map Region Test") 
