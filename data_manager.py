@@ -31,3 +31,8 @@ def find_collisions(hash_db: Dict[str, str], threshold: int) -> List[Tuple[str, 
         if dist <= threshold:
             collisions.append((name_a, name_b, dist))
     return collisions
+
+def recalculate_hash_db(folder_path: str):
+    db_path = "maps_hashcodes_new.json"
+    db = data_manager.create_hash_db_from_folder(folder_path)
+    data_manager.save_hash_db(db, db_path)

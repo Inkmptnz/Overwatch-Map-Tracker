@@ -1,8 +1,11 @@
-import cv2
 import os
+import sys
+import cv2
 import numpy as np
+import contextlib
 from PIL import ImageGrab
 from typing import Tuple, Dict
+import time
 
 MONITOR_LEFT = {"width": 2560, "height": 1440, "scaling": 1.2}
 
@@ -32,14 +35,30 @@ def calculate_regions(canvas_size: Tuple[int, int], left_monitor_config: Dict[st
         "map": (int(map_x1), int(map_y1), int(map_x2), int(map_y2))
     }
 
+@contextlib.contextmanager
+def suppress_stderr():
+    with open(os.devnull, 'w') as devnull:
+        old_stderr_fd = os.dup(sys.stderr.fileno())
+        os.dup2(devnull.fileno(), sys.stderr.fileno())
+        try:
+            yield
+        finally:
+            os.dup2(old_stderr_fd, sys.stderr.fileno())
+            os.close(old_stderr_fd)
+
 def capture_screen(region: Tuple[int, int, int, int]) -> np.ndarray:
-    screenshot = ImageGrab.grab(bbox=region)
-    frame = np.array(screenshot)
-    return cv2.cvtColor(frame, cv2.COLOR_RGB2BGR)
+    with suppress_stderr():
+        screenshot = ImageGrab.grab(bbox=region)
+    return cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2BGR)
 
 def display_image(image: np.ndarray, title: str = "Testimage") -> None:
     cv2.imshow(title, image)
     cv2.waitKey(0)
+    cv2.destroyAllWindows()
+
+def display_image_time(image: np.ndarray, seconds:float, title: str = "Testimage"):
+    cv2.imshow(title, image)
+    time.sleep(seconds)
     cv2.destroyAllWindows()
 
 def save_image(image: np.ndarray, folder: str, name: str) -> None:

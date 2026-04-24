@@ -21,11 +21,21 @@ def crop_to_content(binary_image: np.ndarray) -> np.ndarray:
 
 def preprocess_for_map_detection(image: np.ndarray) -> np.ndarray:
     gray = convert_to_grayscale(image)
-    _, binary = cv2.threshold(gray, 210, 255, cv2.THRESH_BINARY)
-    # kernel = np.ones((3, 3), np.uint8)
-    # dilated = cv2.dilate(binary, kernel, iterations=1)
-    # return dilated
-    return binary
+
+    _, binary = cv2.threshold(gray, 230, 255, cv2.THRESH_BINARY)
+    
+    kernel = np.ones((2, 2), np.uint8)
+    binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
+    
+    # 3. Konturen-Filterung: Nur Flächen behalten, die groß genug sind
+    # Löscht alels kleiner als 20 Pixel
+    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    for cnt in contours:
+        if cv2.contourArea(cnt) < 20:
+            cv2.drawContours(binary, [cnt], -1, 0, -1) # Mit Schwarz übermalen
+            
+    cropped_image = crop_to_content(binary)
+    return cv2.copyMakeBorder(cropped_image, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=0)
 
 def calculate_dhash(image: np.ndarray, hash_size: int = 16) -> str:
     resized = cv2.resize(image, (hash_size + 1, hash_size), interpolation=cv2.INTER_AREA)
@@ -71,13 +81,13 @@ def display_image(image: np.ndarray, title: str = "Testimage") -> None:
     cv2.waitKey(0)
     cv2.destroyAllWindows()
 
-def main():
-    image = cv2.imread("reference_images/ILIOS.jpg")
-    pre = preprocess_for_map_detection(image)
-    cropped = crop_to_content(pre)
-    display_image(cropped)
+# def main():
+#     image = cv2.imread("reference_images/ILIOS.jpg")
+#     pre = preprocess_for_map_detection(image)
+#     cropped = crop_to_content(pre)
+#     display_image(cropped)
 
-if __name__ == "__main__":
+# if __name__ == "__main__":
     
 
-    main()
+#     main()
