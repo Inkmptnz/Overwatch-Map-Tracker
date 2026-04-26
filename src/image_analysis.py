@@ -53,8 +53,11 @@ def calculate_hamming_distance(hash1: str, hash2: str) -> int:
     diff = h1 ^ h2
     return bin(diff).count('1')
 
-
-
+def find_match_in_db(current_hash: str, hash_db: Dict[str, str], threshold: int) -> str:
+    for name, db_hash in hash_db.items():
+        if calculate_hamming_distance(current_hash, db_hash) < threshold:
+            return name
+    return None
 
 def display_image(image: np.ndarray, title: str = "Testimage") -> None:
     cv2.imshow(title, image)

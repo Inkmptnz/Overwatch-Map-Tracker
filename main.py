@@ -1,4 +1,4 @@
-from src import screen_utils, image_analysis, data_manager
+from src import screen_utils, image_analysis, data_manager, database_manager
 from tools import debug_tools, rebuild_db
 
 from PIL import ImageGrab
@@ -10,62 +10,57 @@ from typing import Dict
 HASH_DB = data_manager.load_hash_db("hashcodes.json")
 REGIONS = screen_utils.calculate_regions((9772, 2400), {"width": 2560, "height": 1440, "scaling": 1.2})
 
-def get_check_time_gamestate(state: str) -> float:
-    if state == 'IDLE':
-        return 2.0
-    elif state == 'Ingame':
-        return 1.0
-    else:
-        return 1.0
+def setup_environment():
+    return {
+        "regions": screen_utils.calculate_regions((9772, 2400), screen_utils.MONITOR_LEFT),
+        "hash_db": data_manager.load_hash_db("data/hashcodes.json"),
+        "threshold": 60
+    }
 
+def run_detection_loop(config: dict):
+    state = "IDLE"
+    start_time = 0
+    current_map = ""
+    MAP_RESET_THRESHOLD = 30
 
-def get_matching_map(hashcode_map: str, minimum_similarity: int) -> None:
-    for map in HASH_DB:
-        similarity = image_analysis.calculate_hamming_distance(hashcode_map, HASH_DB[map])
-        
-        if similarity < minimum_similarity:            
-            return map
-
-def get_similarty_for_map(hashcode_map: str, map):
-    return image_analysis.calculate_hamming_distance(hashcode_map, HASH_DB[map])
-
-def update(max_map_distance: int):
-    '''
-    What I should Track:
-        - Win, Loose, Draw?
-        - Date for history + time?
-        - Comp?
-        - Length of Match?
-        -
-    '''
-
-    match_state = "IDLE" # IDLE, INGAME
-    map_coordinates = REGIONS["map"]
-    result_coordinates = REGIONS["result"]
-    last_found_map = ""
     while True:
-        screenshot = screen_utils.capture_screen()
-        print("Screenshot")
+        full_screenshot = screen_utils.capture_screen()
+
+        hashcode_map = extract_hash_from_region(full_screenshot, config["regions"]["map"])
+        hashcode_result = extract_hash_from_region(full_screenshot, config["regions"]["result"])            
         
-        if match_state == "IDLE":
-            screenshot_map_cutout = screenshot[map_coordinates[1]:map_coordinates[3], map_coordinates[0]:map_coordinates[2]]
-            hashcode_map = image_analysis.calculate_dhash(image_analysis.preprocess_for_detection(screenshot_map_cutout))
-
-            found_map = get_matching_map(hashcode_map, max_map_distance)
+        found_map = image_analysis.find_match_in_db(hashcode_map, config["hash_db"], config["threshold"])
+        found_result = image_analysis.find_match_in_db(hashcode_result, config["hash_db"], config["threshold"])
+        
+        if state == "IDLE":
             if found_map:
-                print(found_map)
-                last_found_map = found_map
-                match_state = "INGAME"
+                current_map, start_time, state = found_map, time.time(), "INGAME"        
+                print(f"Match-Start auf {current_map}")
 
-        elif match_state == "INGAME":
-            screenshot_result_cutout = screenshot[result_coordinates[1]:result_coordinates[3], result_coordinates[0]:result_coordinates[2]]
-            hashcode_result = image_analysis.calculate_dhash(image_analysis.preprocess_for_detection(screenshot_result_cutout))
-            
-            found_result = get_matching_map(hashcode_result, max_map_distance)
-
+        elif state == "INGAME":
             if found_result:
-                print(found_result)
-                match_state = "IDLE"
+                handle_match_end(current_map, found_result, start_time)
+                state = "IDLE"            
+            elif found_map and (time.time() - start_time > MAP_RESET_THRESHOLD):
+                print(f"Neustart/Wechsel erkannt. Neue Map: {found_map}")
+                current_map, start_time = found_map, time.time()
+                
+def extract_hash_from_region(screenshot, region):
+    cutout = screenshot[region[1]:region[3], region[0]:region[2]]
+    processed = image_analysis.preprocess_for_detection(cutout)
+    return image_analysis.calculate_dhash(processed)
+
+def handle_match_end(map_name, result, start_time):
+    duration = int(time.time() - start_time)
+    
+    match_info = {
+        "map": map_name,
+        "result": result,
+        "duration": duration
+    }
+
+    database_manager.save_match(match_info)
+    print(f"Match geloggt: {result} auf {map_name} ({duration}s)")
 
 def main():
     # rebuild_db.rebuild_and_validate()
@@ -75,8 +70,12 @@ def main():
     # debug_tools.capture_debug_screenshot(REGIONS["result"], name)
     # debug_tools.debug_compare_images(f"debug_captures/{name}")
     # screen_utils.display_image(screen_utils.capture_screen(REGIONS["result"]))
+    config = setup_environment()
     
-    update(60)
+    try:
+        run_detection_loop(config)
+    except KeyboardInterrupt:
+        print("\nProgramm beendet.")
 
 if __name__ == "__main__":
     main()
