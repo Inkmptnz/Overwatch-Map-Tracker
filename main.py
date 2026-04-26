@@ -1,16 +1,13 @@
-import screen_utils
-import image_analysis
-import data_manager
-import debug_tools
-import rebuild_db
+from src import screen_utils, image_analysis, data_manager
+from tools import debug_tools, rebuild_db
 
+from PIL import ImageGrab
 import cv2
 import time
 from typing import Dict
 
 
-match_state = 'IDLE' # IDLE, MATCH_START, INGAME
-HASH_DB = data_manager.load_hash_db("maps_hashcodes.json")
+HASH_DB = data_manager.load_hash_db("hashcodes.json")
 REGIONS = screen_utils.calculate_regions((9772, 2400), {"width": 2560, "height": 1440, "scaling": 1.2})
 
 def get_check_time_gamestate(state: str) -> float:
@@ -32,7 +29,7 @@ def get_matching_map(hashcode_map: str, minimum_similarity: int) -> None:
 def get_similarty_for_map(hashcode_map: str, map):
     return image_analysis.calculate_hamming_distance(hashcode_map, HASH_DB[map])
 
-def update():
+def update(max_map_distance: int):
     '''
     What I should Track:
         - Win, Loose, Draw?
@@ -41,39 +38,45 @@ def update():
         - Length of Match?
         -
     '''
-    #intervall = 0.2 # get_check_time_gamestate(match_state)
-    #minimum_length_match_seconds = 300
 
+    match_state = "IDLE" # IDLE, INGAME
+    map_coordinates = REGIONS["map"]
+    result_coordinates = REGIONS["result"]
+    last_found_map = ""
     while True:
-        star_time = time.time()
-
-        if match_state == 'IDLE':
-            capture = screen_utils.capture_screen(REGIONS["map"])
-            print("Screenshot")
-            hashcode_map = image_analysis.calculate_dhash(image_analysis.preprocess_for_map_detection(capture))
-        # elif match_state == 'MATCH_START':
-        #     capture = capture_screen(MATCH_RANGE_REGION)
-        # elif match_state == 'INGAME':
-        #     capture = capture_screen(RESULT_REGION)
+        screenshot = screen_utils.capture_screen()
+        print("Screenshot")
         
-        found_map = get_matching_map(hashcode_map, 40)
-        print(get_similarty_for_map(hashcode_map, 'ILIOS'))
-        if found_map:
-            print(found_map)
+        if match_state == "IDLE":
+            screenshot_map_cutout = screenshot[map_coordinates[1]:map_coordinates[3], map_coordinates[0]:map_coordinates[2]]
+            hashcode_map = image_analysis.calculate_dhash(image_analysis.preprocess_for_detection(screenshot_map_cutout))
 
-        #elapsed = time.time() -  star_time
-        
-        #time.sleep(max(0, intervall - elapsed))
+            found_map = get_matching_map(hashcode_map, max_map_distance)
+            if found_map:
+                print(found_map)
+                last_found_map = found_map
+                match_state = "INGAME"
+
+        elif match_state == "INGAME":
+            screenshot_result_cutout = screenshot[result_coordinates[1]:result_coordinates[3], result_coordinates[0]:result_coordinates[2]]
+            hashcode_result = image_analysis.calculate_dhash(image_analysis.preprocess_for_detection(screenshot_result_cutout))
+            
+            found_result = get_matching_map(hashcode_result, max_map_distance)
+
+            if found_result:
+                print(found_result)
+                match_state = "IDLE"
 
 def main():
-    #rebuild_db.rebuild_and_validate()
-    #debug_tools.capture_debug_screenshot(REGIONS["map"], "test.jpg")
-    #debug_tools.debug_compare_images("debug_captures/test.jpg")
+    # rebuild_db.rebuild_and_validate()
+    # debug_tools.capture_debug_screenshot(REGIONS["map"], "ANTARCTIC_PENINSULA.jpg")
+    # debug_tools.debug_compare_images("debug_captures/test.jpg")
+    # name = "defeat_light.jpg"
+    # debug_tools.capture_debug_screenshot(REGIONS["result"], name)
+    # debug_tools.debug_compare_images(f"debug_captures/{name}")
+    # screen_utils.display_image(screen_utils.capture_screen(REGIONS["result"]))
     
-    update()
-
-
-
+    update(60)
 
 if __name__ == "__main__":
     main()

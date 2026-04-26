@@ -16,6 +16,13 @@ UI_MAP_PCT = {
     "y_end": 0.958
 }
 
+UI_VICTORY_COMP_PCT = {
+    "x_start": 0.0,
+    "x_end": 365.0/3440.0,
+    "y_start": 280.0/1440.0,
+    "y_end": 380.0/1440.0
+}
+
 def calculate_wayland_offset(monitor_config: Dict[str, float]) -> int:
     logical_width = monitor_config["width"] / monitor_config["scaling"]
     buffer_multiplier = 2 
@@ -31,8 +38,14 @@ def calculate_regions(canvas_size: Tuple[int, int], left_monitor_config: Dict[st
     map_y1 = canvas_height * UI_MAP_PCT["y_start"]
     map_y2 = canvas_height * UI_MAP_PCT["y_end"]
     
+    result_x1 = left_offset + (right_actual_width * UI_VICTORY_COMP_PCT["x_start"])
+    result_x2 = left_offset + (right_actual_width * UI_VICTORY_COMP_PCT["x_end"])
+    result_y1 = canvas_height * UI_VICTORY_COMP_PCT["y_start"]
+    result_y2 = canvas_height * UI_VICTORY_COMP_PCT["y_end"]
+
     return {
-        "map": (int(map_x1), int(map_y1), int(map_x2), int(map_y2))
+        "map": (int(map_x1), int(map_y1), int(map_x2), int(map_y2)),
+        "result": (int(result_x1), int(result_y1), int(result_x2), int(result_y2))
     }
 
 @contextlib.contextmanager
@@ -46,9 +59,13 @@ def suppress_stderr():
             os.dup2(old_stderr_fd, sys.stderr.fileno())
             os.close(old_stderr_fd)
 
-def capture_screen(region: Tuple[int, int, int, int]) -> np.ndarray:
+def capture_screen(region: Tuple[int, int, int, int]=-1) -> np.ndarray:
+    
     with suppress_stderr():
-        screenshot = ImageGrab.grab(bbox=region)
+        if region == -1:
+            screenshot = ImageGrab.grab()
+        else:
+            screenshot = ImageGrab.grab(bbox=region)
     return cv2.cvtColor(np.array(screenshot), cv2.COLOR_RGB2BGR)
 
 def display_image(image: np.ndarray, title: str = "Testimage") -> None:

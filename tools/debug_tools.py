@@ -1,14 +1,11 @@
-import cv2
-import numpy as np
-import screen_utils
-import image_analysis
-import os
+from src import screen_utils, image_analysis
+import cv2, numpy as np, os
 
 def debug_compare_images(image_path: str) -> None:
     original = cv2.imread(image_path)
     if original is None:
         return
-    cleaned = image_analysis.preprocess_for_map_detection(original)
+    cleaned = image_analysis.preprocess_for_detection(original)
     target_height = original.shape[0]
     aspect_ratio = cleaned.shape[1] / cleaned.shape[0]
     target_width = int(target_height * aspect_ratio)
@@ -19,10 +16,10 @@ def debug_compare_images(image_path: str) -> None:
     comparison = np.hstack((original, cleaned_bgr))
     screen_utils.display_image(comparison, f"Links: Original | Rechts: Bereinigt (skaliert) - {os.path.basename(image_path)}")
 
-def capture_debug_screenshot(region: tuple, filename: str, folder: str = "debug_captures") -> None:
+def capture_debug_screenshot(region: tuple, filename: str, folder: str = "captures") -> None:
     if not os.path.exists(folder):
         os.makedirs(folder)
-        
+    
     image = screen_utils.capture_screen(region)
     path = os.path.join(folder, filename)
     cv2.imwrite(path, image)

@@ -1,7 +1,7 @@
-import os
-import json
-import cv2
-import image_analysis
+from src import image_analysis
+
+import os, json, cv2, datetime
+
 from typing import Dict, List, Tuple
 
 def load_hash_db(file_path: str) -> Dict[str, str]:
@@ -19,7 +19,7 @@ def create_hash_db_from_folder(folder_path: str) -> Dict[str, str]:
     for filename in os.listdir(folder_path):
         if filename.endswith(".jpg"):
             img = cv2.imread(os.path.join(folder_path, filename))
-            clean_img = image_analysis.preprocess_for_map_detection(img)
+            clean_img = image_analysis.preprocess_for_detection(img)
             hash_db[filename[:-4]] = image_analysis.calculate_dhash(clean_img)
     return hash_db
 
@@ -36,3 +36,24 @@ def recalculate_hash_db(folder_path: str):
     db_path = "maps_hashcodes_new.json"
     db = data_manager.create_hash_db_from_folder(folder_path)
     data_manager.save_hash_db(db, db_path)
+
+def create_image_hashcode_map(path_to_images: str) -> Dict[str, str]:
+    directory = os.fsencode(path_to_images)
+
+    dict_json = {}
+
+    for image in os.listdir(directory):
+        filename = os.fsdecode(image)
+
+        if not filename.endswith(".jpg"):
+            raise Exception("All files in directory have to be .jpg.")
+        
+        image_cv2 = cv2.imread(f"{path_to_images}/{filename}")
+        image_preprocessed = preprocess_for_detection(image_cv2)
+
+        hash_code = calculate_dhash(image_preprocessed)
+        map = filename[0:-4]
+
+        dict_json[map] = hash_code
+
+    return dict_json
